@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
+<title>CRM WhatsApp Marketing</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+body{font-family:Cairo,Arial;background:linear-gradient(135deg,#1e3c72,#7e22ce);margin:0;padding:20px}
+.container{max-width:1500px;margin:auto}
+.header{background:white;padding:30px;border-radius:15px;text-align:center;margin-bottom:20px}
+.upload{background:white;padding:30px;border-radius:15px;text-align:center;margin-bottom:20px}
+button{padding:12px 20px;border:none;border-radius:10px;cursor:pointer;font-weight:bold}
+.btn-upload{background:#7e22ce;color:white}
+.btn-wa{background:#25D366;color:white}
+.btn-copy{background:#6366f1;color:white}
+.btn-done{background:#10b981;color:white}
+.stats{background:white;padding:20px;border-radius:15px;margin-bottom:20px}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px}
+.stat{background:#f1f5f9;padding:15px;border-radius:10px;text-align:center}
+.data-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(350px,1fr));gap:20px}
+.card{background:white;padding:20px;border-radius:15px;box-shadow:0 5px 20px rgba(0,0,0,0.2)}
+.card.sent{opacity:.6}
+.message{background:#f1f5f9;padding:12px;border-radius:10px;margin:10px 0;white-space:pre-wrap;font-size:14px;line-height:1.6}
+.btn-group{display:flex;gap:10px;margin-top:10px}
+.search{margin-top:15px}
+input{padding:10px;border-radius:8px;border:1px solid #ccc;width:300px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header">
+<h1> WhatsApp Marketing CRM</h1>
+</div>
+<div class="upload">
+<input type="file" id="fileInput" accept=".xlsx,.xls" hidden>
+<button class="btn-upload" onclick="fileInput.click()">📁 رفع ملف Excel</button>
+<p id="fileName"></p>
+</div>
+<div class="stats" id="stats" style="display:none">
+<div class="stats-grid" id="statsGrid"></div>
+<div class="search">
+<input id="searchInput" placeholder="بحث..." oninput="searchData()">
+</div>
+<div style="margin-top:10px">
+<button onclick="filterData('all')">📋 الكل</button>
+<button onclick="filterData('restaurant')">🍽️ مطاعم</button>
+<button onclick="filterData('docteur')">👨‍⚕️ أطباء</button>
+<button onclick="filterData('immobilier')">🏠 عقارات</button>
+<button onclick="filterData('autre')">💼 أخرى</button>
+<button onclick="filterData('sent')">✅ تم الإرسال</button>
+</div>
+</div>
+<div class="data-grid" id="dataGrid"></div>
+</div>
+<script>
+let allData=[]
+let currentFilter="whatsapp"
+let searchQuery=""
+let sentItems=new Set(JSON.parse(localStorage.getItem("sent")||"[]"))
+
+const messages={
+restaurant:[
+name=>`السلام عليكم،
+
+شفت مطعم ${name} وبان ليا الخدمة ديالكم زوينة 👌
+
+بصراحة كاينة فرصة تجيبوا زبائن أكثر من Google والانترنت بلا ما تزيدوا فالإعلانات.
+
+عندي فكرة بسيطة تقدر تزيد الحجوزات عندكم.
+
+واش نشاركها معك؟ 🍽️`,
+
+name=>`السلام عليكم،
+
+${name} عجبني 👍
+
+كاين واحد الطريقة اللي خدامة دابا مع المطاعم باش يجيبو طلبات أكثر أونلاين.
+
+بان ليا تقدر تنفعكم بزاف.
+
+واش تحب نشوفو مثال بسيط؟`
+],
+
+docteur:[
+name=>`السلام عليكم دكتور،
+
+شفت عيادة ${name} وبانت احترافية 👨‍⚕️
+
+كاينة طريقة باش تزيد عدد المرضى عبر الإنترنت وتنظم المواعيد بسهولة.
+
+عندي فكرة بسيطة مناسبة لكم.
+
+واش نشاركها معك؟`,
+
+name=>`السلام عليكم،
+
+عيادة ${name} باينة منظمة 👍
+
+بصراحة تقدروا تجيبوا مرضى أكثر من Google بطريقة بسيطة.
+
+عندي مثال قريب لنشاطكم.
+
+مهتم تشوفو؟`
+],
+
+immobilier:[
+name=>`السلام عليكم،
+
+شفت وكالة ${name} والعقارات ديالكم مزيانين 🏠
+
+كاينة فرصة كبيرة تجيبوا عملاء مهتمين مباشرة من الإنترنت.
+
+عندي فكرة بسيطة تقدر تزيد الطلبات عندكم.
+
+واش نشاركها؟`,
+
+name=>`السلام عليكم،
+
+${name} بان ليا فيه potential كبير 👌
+
+كاينين وكالات زادو المبيعات غير بطريقة عرض العقارات أونلاين.
+
+نقدر نوريك مثال بسيط.
+
+واش مهتم؟`
+],
+
+autre:[
+name=>`السلام عليكم،
+
+شفت ${name} وعجبني النشاط ديالكم 👌
+
+بان ليا تقدروا تجيبوا عملاء أكثر من الإنترنت بطريقة بسيطة.
+
+عندي فكرة مناسبة لنشاطكم بالضبط.
+
+واش نشاركها معك؟`,
+
+name=>`السلام عليكم،
+
+${name} باين فيه خدمة زوينة 👍
+
+بصراحة كاينة فرصة تزيدوا عدد العملاء بلا تعقيد.
+
+نقدر نوريك كيفاش.
+
+واش مهتم؟`
+]
+}
+
+fileInput.addEventListener("change",handleFile)
+
+function handleFile(e){
+const file=e.target.files[0]
+fileName.innerText=file.name
+const reader=new FileReader()
+reader.onload=(evt)=>{
+const data=new Uint8Array(evt.target.result)
+const workbook=XLSX.read(data,{type:"array"})
+const sheet=workbook.Sheets[workbook.SheetNames[0]]
+allData=XLSX.utils.sheet_to_json(sheet)
+showStats()
+displayData()
+}
+reader.readAsArrayBuffer(file)
+}
+
+function classify(cat){
+if(!cat)return"autre"
+cat=cat.toLowerCase()
+if(cat.includes("restaurant")||cat.includes("cafe")||cat.includes("coffee"))return"restaurant"
+if(cat.includes("doctor")||cat.includes("clinic")||cat.includes("dent")||cat.includes("médecin"))return"docteur"
+if(cat.includes("immobilier")||cat.includes("real estate")||cat.includes("agence"))return"immobilier"
+return"autre"
+}
+
+function getMessage(category,name){
+let arr=messages[category]||messages.autre
+return arr[Math.floor(Math.random()*arr.length)](name)
+}
+
+function isWhatsApp(phone){
+phone=phone.replace(/\D/g,'')
+return phone.startsWith("2126")||phone.startsWith("2127")
+}
+
+function showStats(){
+stats.style.display="block"
+let total=allData.length
+let sent=sentItems.size
+let withWA=allData.filter(i=>isWhatsApp(i.phone||'')).length
+
+statsGrid.innerHTML=`
+<div class="stat">
+<h3>${total}</h3>
+<p>📊 إجمالي</p>
+</div>
+<div class="stat">
+<h3>${withWA}</h3>
+<p>📱 WhatsApp</p>
+</div>
+<div class="stat">
+<h3>${sent}</h3>
+<p>✅ تم</p>
+</div>
+<div class="stat">
+<h3>${total-sent}</h3>
+<p>⏳ متبقي</p>
+</div>
+`
+}
+
+function searchData(){
+searchQuery=searchInput.value.toLowerCase()
+displayData()
+}
+
+function filterData(f){
+currentFilter=f
+displayData()
+}
+
+function displayData(){
+dataGrid.innerHTML=""
+let fragment=document.createDocumentFragment()
+
+allData.forEach((item,index)=>{
+let name=item.title||"Client"
+let phone=(item.phone||"").replace(/\D/g,'')
+let cat=classify(item["categories/0"])
+let text=(name+(item.city||"")+phone).toLowerCase()
+
+if(searchQuery&&!text.includes(searchQuery))return
+if(currentFilter==="whatsapp"&&!isWhatsApp(phone))return
+if(currentFilter==="sent"&&!sentItems.has(index))return
+if(currentFilter!=="all"&&currentFilter!=="sent"&&currentFilter!=="whatsapp"&&cat!==currentFilter)return
+
+let msg=getMessage(cat,name)
+let card=document.createElement("div")
+card.className="card"+(sentItems.has(index)?" sent":"")
+card.innerHTML=`
+<h3>${name}</h3>
+<p>📍 ${item.city||""}</p>
+<p>📞 ${item.phone||""}</p>
+<div class="message">${msg}</div>
+<div class="btn-group">
+${isWhatsApp(phone)?`<button class="btn-wa" onclick="sendWA('${phone}',${index})">WhatsApp</button>`:""}
+<button class="btn-copy" onclick="copyMsg(\`${msg.replace(/`/g,'\\`')}\`)">نسخ</button>
+${!sentItems.has(index)?`<button class="btn-done" onclick="markSent(${index})">تم</button>`:"<span style='color:#10b981;font-weight:bold'>✅ تم</span>"}
+</div>
+`
+fragment.appendChild(card)
+})
+dataGrid.appendChild(fragment)
+}
+
+function sendWA(phone,index){
+let name=allData[index].title||"Client"
+let cat=classify(allData[index]["categories/0"])
+let msg=getMessage(cat,name)
+let url=`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+window.open(url,"_blank")
+}
+
+function copyMsg(msg){
+navigator.clipboard.writeText(msg)
+alert("✅ تم النسخ")
+}
+
+function markSent(i){
+sentItems.add(i)
+localStorage.setItem("sent",JSON.stringify([...sentItems]))
+showStats()
+displayData()
+}
+</script>
+</body>
+</html>
